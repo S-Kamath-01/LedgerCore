@@ -1,0 +1,11 @@
+services:
+  oracle:
+    image: container-registry.oracle.com/database/free:latest
+    container_name: ledgercore-oracle
+    ports:
+      - "127.0.0.1:1521:1521"
+    volumes:
+      - oracle_data:/opt/oracle/oradata
+
+volumes:
+  oracle_data:
