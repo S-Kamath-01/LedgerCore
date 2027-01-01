@@ -39,12 +39,12 @@ public class DatabaseSecurityConfig {
     SecurityFilterChain ledgerSecurity(HttpSecurity http) throws Exception {
         // Keep Spring's default session fixation protection and CSRF checks.
         http.authorizeHttpRequests(auth -> auth
-                .requestMatchers("/login", "/error").permitAll()
+                .requestMatchers("/", "/login", "/error", "/brand.css", "/atrium.svg", "/mark.svg").permitAll()
                 .anyRequest().authenticated())
             .exceptionHandling(errors -> errors.defaultAuthenticationEntryPointFor(
                 new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
                 PathPatternRequestMatcher.withDefaults().matcher("/api/**")))
-                .formLogin(form -> form.defaultSuccessUrl("/index.html", true).permitAll())
+            .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/index.html", true).permitAll())
             .logout(logout -> logout.logoutSuccessUrl("/login?logout")
                 .invalidateHttpSession(true).deleteCookies("JSESSIONID"));
         return http.build();

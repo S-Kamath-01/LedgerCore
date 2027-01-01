@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in · LedgerCore</title>
+<link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/brand.css">
+</head><body class="login">
+<main>
+<section class="panel">
+<a class="logo" href="/"><img src="/mark.svg" alt="">LedgerCore</a>
+<h2>One ledger.<br><em>Both sides.</em></h2>
+<img class="art" src="/atrium.svg" alt="">
+</section>
+<section class="signin">
+<form method="post" action="/login">
+<small>LedgerCore &nbsp; / &nbsp; Sandbox</small>
+<h1>Welcome back</h1>
+<p>Sign in to your customer or administrator workspace.</p>
+<div role="status">{{notice}}</div>
+<input type="hidden" name="{{parameter}}" value="{{token}}">
+<label>Username<input name="username" autocomplete="username" autocapitalize="none" required autofocus></label>
+<label>Password<input type="password" autocomplete="current-password" name="password" required></label>
+<button class="button" type="submit">Sign in →</button>
+<p>Need access? <a href="/#access">Get started</a></p>
+<a href="/">← Back to home</a>
+</form>
+</section>
+</main></body></html>

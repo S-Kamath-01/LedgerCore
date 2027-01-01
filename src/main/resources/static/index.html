@@ -3,15 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LedgerCore · Banking console</title>
+<title>LedgerCore · Banking portal</title>
+<link rel="icon" href="/mark.svg">
 <link rel="stylesheet" href="dashboard.css">
 <script defer src="dashboard.js"></script>
 </head>
 <body>
 <aside>
 <strong><svg viewBox="0 0 40 40" width="36" aria-hidden="true"><path fill="#69efca" d="M2 12 20 3 38 12 20 21ZM2 19l5-2.5L20 23l13-6.5 5 2.5-18 9ZM2 26l5-2.5L20 30l13-6.5 5 2.5-18 9Z"/></svg>LedgerCore</strong>
-<nav></nav>
-<footer><div id="identity"></div><button data-do="logout">Sign out</button></footer>
+<div id="workspace"></div><nav aria-label="Workspace"></nav>
+<footer><span id="avatar"></span><div id="identity"></div><button data-do="logout">Sign out</button></footer>
 </aside>
 <main>
 <header><div><small id="role">Banking console</small><h1>Overview</h1></div>

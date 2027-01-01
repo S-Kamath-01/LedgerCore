@@ -86,24 +86,68 @@ function showReceipt(r){
 }
 const waves=`<svg viewBox="0 0 400 260" fill="none" stroke="#74fada" stroke-width=".75" aria-hidden="true">
  ${Array.from({length:35},(_,i)=>`<path d="M 0 ${330-i*2} C 260 ${130+i*5}, 270 ${370-i*8}, 440 ${i*7-70}"/>`).join('')}</svg>`;
-async function overview(){
- const t=admin?await api('/overview'):null;
- const metrics=t?'<div class="metrics">'+[['Customers',t.customers],['Accounts',t.accounts],
-   ['Customer funds',money(t.balance)],['Payments',t.payments]].map(([k,v])=>`<div><p>${k}</p><b>${v}</b></div>`).join('')+'</div>':'';
- if(!selected) return metrics+`<section class="empty"><h2>${admin?'Open your first customer account':'No accounts linked yet'}</h2>
- <p>${admin?'Register a customer, open an account, then make a simulated deposit.':'Ask the administrator to open an account for your login.'}</p>
- ${admin?btn(t.customers?'Choose customer':'+ New customer',t.customers?'Customers':'new',true):''}</section>`;
- const a=selected, root='/accounts/'+a.accountId;
- const [s,h]=await Promise.all([api(root+'/summary'),api(root+'/transactions?size=5')]);
+function recent(rows){
+ if(!rows.length)return '<div class="empty muted">No payments on this account yet.</div>';
+ return rows.slice(0,5).map(r=>{
+   const plus=r.side==='CREDIT';
+   return `<button class="activity" data-do="receipt" data-row="${esc(JSON.stringify(r))}">
+    <span class="arrow ${plus?'in':''}">${plus?'↙':'↗'}</span>
+    <span>${esc(movement(r))}<p>${date(r.createdAt)} IST · ${reference(r.paymentId)}</p></span>
+    <b class="${plus?'credit':''}">${plus?'+':'−'} ${money(r.amount)}</b><span>›</span></button>`;
+ }).join('');
+}
+function cashFlow(s){
  const bars=[['Deposits',s.deposits],['Withdrawals',s.withdrawals],['Transfers in',s.transfersIn],['Transfers out',s.transfersOut]];
- const max=Math.max(1,...bars.map(x=>x[1]));
- return metrics+`<div class="pair"><article class="hero">${waves}
- <div class="row spread"><div>${esc(a.fullName)}<p>${esc(mask(a.accountNumber))} · ID ${a.accountId}</p></div>${btn('Switch ↗','Accounts')}</div>
- <div><p>Account balance · INR</p><b>${money(s.balance)}</b><p>${esc(a.status)} · ${s.paymentCount} payments</p></div>
- <div class="row">${admin?btn('+ Deposit','Deposit',true):btn('Transfer ↗','Transfer',true)+btn('Withdraw','Withdraw')}</div></article>
- <article><div class="row spread"><h2>Cash flow</h2><span class="tag ${s.reconciled?'':'bad'}">${s.reconciled?'Ledger matched':'Mismatch'}</span></div><p>All time · Ledger balance ${money(s.ledgerBalance)}</p><br>
- ${bars.map(([k,v],i)=>`<div class="row spread">${k}<b>${money(v)}</b></div><meter aria-label="${k}" class="${i%2?'out':''}" value="${Number(v)}" max="${max}"></meter>`).join('')}</article></div>
- <section><div class="row spread"><h2>Recent transactions</h2>${btn('View history →','History')}</div>${historyTable(h.items)}</section>`;
+ const max=Math.max(1,...bars.map(x=>Number(x[1])));
+ return `<article class="flow"><div class="row spread"><h2>Cash flow</h2><small>All time</small></div>
+ ${bars.map(([k,v],i)=>`<div class="row spread">${k}<b>${money(v)}</b></div><meter aria-label="${k}" class="${i%2?'out':''}" value="${Number(v)}" max="${max}"></meter>`).join('')}
+ <div class="row spread reconciliation"><span class="tag ${s.reconciled?'':'bad'}">${s.reconciled?'Ledger matched':'Mismatch'}</span><p>Ledger · ${money(s.ledgerBalance)}</p></div></article>`;
+}
+function trend(items){
+ const rows=[...items].reverse();
+ if(rows.length<2)return '<p>Your balance chart appears after two payments.</p>';
+ const values=rows.map(r=>Number(r.runningBalance));
+ const hi=Math.max(...values),lo=Math.min(...values);
+ const points=values.map((v,i)=>[8+384*i/(rows.length-1),hi===lo?64:116-100*(v-lo)/(hi-lo)]);
+ const path=points.map(([x,y],i)=> (i?'L':'M')+x+' '+y).join(' ');
+ return `<svg class="trend" viewBox="0 0 400 137" role="img" aria-label="Balance after each of the latest ${rows.length} payments, oldest first">
+ <defs><linearGradient id="wash" x2="0" y2="1"><stop stop-color="#24bb95" stop-opacity=".32"/><stop offset="1" stop-color="#24bb95" stop-opacity="0"/></linearGradient></defs>
+ <path d="M8 16H392M8 66H392M8 116H392" stroke="#dce6e4" stroke-dasharray="4 4"/>
+ <path d="${path} L392 136 H8Z" fill="url(#wash)"/>
+ <path d="${path}" fill="none" stroke="#00836e" stroke-width="3" stroke-linejoin="round"/>
+ ${points.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="5" fill="white" stroke="#00836e" stroke-width="3"><title>${reference(rows[i].paymentId)} · ${money(values[i])}</title></circle>`).join('')}</svg>
+ <div class="row spread"><p>Low · ${money(lo)}</p><p>High · ${money(hi)}</p></div>`;
+}
+function accountCard(a,s){
+ return `<article class="hero">${waves}
+ <div class="row spread"><div><small>${admin?'Selected account':'Personal account'}</small>
+ <h2>${esc(a.fullName)}</h2></div>${btn('Switch ↗','Accounts')}</div>
+ <div><p>Account balance · INR</p><div class="row"><b id="balance">${money(s.balance)}</b>
+ <button class="hide" data-do="privacy" aria-controls="balance">Hide</button></div>
+ <p>${esc(mask(a.accountNumber))} &nbsp; · &nbsp; ID ${a.accountId} &nbsp; · &nbsp; ${esc(a.status)}</p></div>
+ <div class="row">${admin?btn('+ Deposit','Deposit',true):btn('Transfer ↗','Transfer',true)+btn('Withdraw','Withdraw')}
+ ${btn('Details','details')}</div></article>`;
+}
+function operations(t){
+ const cards=[['Customers',t.customers,'Customers'],['Accounts',t.accounts,'Accounts'],
+ ['Customer funds',money(t.balance),'Accounts'],['Payments',t.payments,'Ledger']];
+ return `<div class="metrics">${cards.map(([k,v,target])=>`<button data-do="${target}"><span>${k} ↗</span><b>${v}</b></button>`).join('')}</div>
+ <div class="row tools">${btn('+ New customer','new',true)}${btn('Find account','Accounts')}${btn('Inspect ledger','Ledger')}${btn('Audit trail','Audit')}</div>`;
+}
+async function overview(){
+ const a=selected;
+ const t=admin?await api('/overview'):null;
+ const top=t?operations(t):'';
+ if(!a)return top+`<section class="empty"><h2>${admin?'Ready to open an account?':'No accounts linked yet'}</h2>
+ <p>${admin?'Register a customer or choose an existing profile to open an account.':'Ask the administrator to open an account for your login.'}</p>
+ ${admin?btn('Browse customers','Customers'):''}</section>`;
+ const root='/accounts/'+a.accountId;
+ const [s,h]=await Promise.all([api(root+'/summary'),api(root+'/transactions?size=12')]);
+ const chart=`<article class="chart"><small>Balance after posting</small><h2>Balance trend</h2>
+ <p>${h.items.length?'Latest '+h.items.length+' payments · oldest first':'No payments yet'}</p>${trend(h.items)}</article>`;
+ const activity=`<article class="list"><div class="row spread"><h2>Recent activity</h2>${btn('All history →','History')}</div>${recent(h.items)}</article>`;
+ return top+`<div class="pair">${accountCard(a,s)}${admin?cashFlow(s):chart}</div>
+ <div class="pair">${activity}${admin?chart:cashFlow(s)}</div>`;
 }
 async function listing(){
  const params=new URLSearchParams(filters);
@@ -137,9 +181,10 @@ async function listing(){
 }
 async function render(){
  const gen=++generation;
- $('h1').textContent=screen;
+ $('h1').textContent=screen==='Overview'?(admin?'Bank operations':'Hello, '+me.username):screen;
+ $('#date').textContent=date(Date.now())+' IST';
  $('nav').innerHTML=Object.keys(icons).filter(k=>admin||['Overview','Accounts','History'].includes(k)).map(k=>
- `<button class="${screen===k?'active':''}" data-do="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[k]}"/></svg>${k}</button>`).join('');
+ `<button aria-current="${screen===k?'page':'false'}" class="${screen===k?'active':''}" data-do="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[k]}"/></svg>${k}</button>`).join('');
  view.textContent='Loading…';
  try{
    if(!selected){
@@ -252,6 +297,23 @@ document.addEventListener('click',async e=>{
  notice();
  try{
    if(action==='cancel')return dialog.close();
+   if(action==='privacy'){
+     const balance=$('#balance');
+     balance.hidden=!balance.hidden;
+     button.textContent=balance.hidden?'Show balance':'Hide';
+     return;
+   }
+   if(action==='details'){
+     const a=selected;
+     modal('Account details',`<p>${esc(a.fullName)} · ${esc(a.status)}</p>
+       <label>Account number<input readonly value="${esc(a.accountNumber)}"></label>
+       <p>Use account ID <b>${a.accountId}</b> to receive transfers in this sandbox.</p>`,
+       'Copy ID',async()=>{
+         await navigator.clipboard.writeText(String(a.accountId));
+         dialog.close();notice('Account ID copied.');
+       });
+     return;
+   }
    if(action==='logout')return await api('/logout',{});
    if(action==='refresh')return me?render():location.reload();
    if(Object.hasOwn(icons,action))return go(action);
@@ -276,9 +338,11 @@ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 async function start(){
  me=await api('/auth/me');
  admin=me.roles.includes('ROLE_ADMIN');
+ document.body.className=admin?'ops':'personal';
+ $('#workspace').textContent=admin?'Operations':'Personal';
+ $('#avatar').textContent=me.username.slice(0,1).toUpperCase();
  $('#identity').textContent=me.username;
  $('#role').textContent=(admin?'Administrator':'Customer')+' · Sandbox';
- $('#date').textContent=date(Date.now())+' IST';
  if(sessionStorage.getItem(storageKey()))notice('Unconfirmed payment. Check history, then use a payment button to review the pending request.');
  await render();
 }

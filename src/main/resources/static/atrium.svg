@@ -1,0 +1,29 @@
+<svg viewBox="0 0 640 560" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <linearGradient id="stone" x2="1" y2="1"><stop stop-color="#c1ffdc"/><stop offset="1" stop-color="#238e83"/></linearGradient>
+ <linearGradient id="shadow" x2="1" y2="0"><stop stop-color="#092632"/><stop offset="1" stop-color="#12766f"/></linearGradient>
+ <linearGradient id="glass" x2=".3" y2="1"><stop stop-color="#7bf0bf"/><stop offset="1" stop-color="#197673"/></linearGradient>
+ <pattern id="line" width="7" height="10" patternUnits="userSpaceOnUse"><path stroke="#072832" opacity=".25" d="M0 0v10"/></pattern>
+ <g id="arch">
+  <path fill="url(#shadow)" d="M-175 0v-192a175 175 0 0 1 350 0V0h-84v-192a91 91 0 0 0-182 0V0Z"/>
+  <path transform="translate(-27 -16)" fill="url(#stone)" d="M-175 0v-192a175 175 0 0 1 350 0V0h-58v-192a117 117 0 0 0-234 0V0Z"/>
+  <path transform="translate(-27 -16)" fill="url(#line)" d="M-175 0v-192a175 175 0 0 1 350 0V0h-58v-192a117 117 0 0 0-234 0V0Z"/>
+ </g>
+ <g id="step"><path fill="url(#stone)" d="M0 0 58-16H520L462 0Z"/><path fill="url(#shadow)" d="M0 0H462V14H0Z"/></g>
+</defs>
+<g stroke="#a4ffda" opacity=".28" fill="none">
+ <circle cx="382" cy="278" r="260"/><circle cx="382" cy="278" r="238"/>
+ <path d="M0 277H640M382 0v560M85 86h555M120 0v560M0 497 640 95M0 537 640 135"/>
+</g>
+<circle fill="#ffdf9a" cx="185" cy="140" r="61"/>
+<path fill="url(#glass)" d="M444 433V245a162 162 0 0 1 324 0v188Z"/>
+<use href="#arch" transform="translate(405 434)"/>
+<use href="#arch" transform="translate(365 434) scale(.72)"/>
+<use href="#arch" transform="translate(339 434) scale(.5)"/>
+<path fill="#c5ffe0" d="M281 424v-90a34 34 0 0 1 68 0v90Z"/>
+<use href="#step" x="170" y="435"/><use href="#step" x="148" y="457"/><use href="#step" x="126" y="479"/>
+<use href="#step" x="104" y="501"/><use href="#step" x="82" y="523"/><use href="#step" x="60" y="545"/>
+<circle cx="501" cy="448" r="63" fill="url(#stone)"/>
+<path fill="url(#shadow)" d="M540 560V420a105 105 0 0 1 210 0v140Z"/>
+<path fill="url(#glass)" d="M556 560V422a105 105 0 0 1 210 0v138Z"/>
+</svg>
