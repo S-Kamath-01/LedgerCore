@@ -47,7 +47,7 @@ class DatabaseAuthTest {
 
     private MockHttpSession login(String name) throws Exception {
         var result = mvc.perform(post("/login").with(csrf()).param("username",name).param("password",password))
-                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl(ME)).andReturn();
+                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/index.html")).andReturn();
         return (MockHttpSession) result.getRequest().getSession(false);
     }
 

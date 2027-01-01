@@ -44,7 +44,7 @@ public class DatabaseSecurityConfig {
             .exceptionHandling(errors -> errors.defaultAuthenticationEntryPointFor(
                 new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
                 PathPatternRequestMatcher.withDefaults().matcher("/api/**")))
-            .formLogin(form -> form.defaultSuccessUrl("/api/v1/auth/me", true).permitAll())
+                .formLogin(form -> form.defaultSuccessUrl("/index.html", true).permitAll())
             .logout(logout -> logout.logoutSuccessUrl("/login?logout")
                 .invalidateHttpSession(true).deleteCookies("JSESSIONID"));
         return http.build();
