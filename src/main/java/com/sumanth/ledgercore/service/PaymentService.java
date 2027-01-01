@@ -40,6 +40,8 @@ public class PaymentService {
     private Result post(String key, Kind kind, long from, long to, BigDecimal value) {
         if (key == null || !key.matches("[A-Za-z0-9._:-]{1,128}"))
             throw error(BAD_REQUEST, "Invalid Idempotency-Key.");
+        if (kind == Kind.TRANSFER && from == to)
+            throw error(BAD_REQUEST, "SELF_TRANSFER", "Choose a different destination account.");
         if (from <= 0 || to <= 0 || from == to)
             throw error(BAD_REQUEST, "Use two different positive account IDs.");
         BigDecimal amount;
@@ -55,7 +57,7 @@ public class PaymentService {
             var p = prior.get();
             if (!p.type().equals(kind.name()) || p.sourceAccountId() != from ||
                 p.destinationAccountId() != to || p.amount().compareTo(amount) != 0)
-                throw error(CONFLICT, "Idempotency key already used for another request.");
+                throw error(CONFLICT, "KEY_REUSED", "Idempotency key already used for another request.");
             return new Result(p, true);
         }
 
@@ -69,10 +71,15 @@ public class PaymentService {
         if (kind != Kind.DEPOSIT && !repo.owns(actor, from))
             throw error(NOT_FOUND, "Account unavailable.");
         if (!source.status().equals("ACTIVE") || !destination.status().equals("ACTIVE"))
-            throw error(CONFLICT, "Both accounts must be active.");
+            throw error(CONFLICT, "ACCOUNT_INACTIVE", "Both accounts must be active.");
 
         PostingRules.Balances next;
         try { next = PostingRules.apply(kind, source.balance(), destination.balance(), amount); }
+        catch (PostingRules.InsufficientFunds ex) {
+            var failure = error(CONFLICT, "INSUFFICIENT_FUNDS", "Insufficient account balance.");
+            failure.getBody().setProperty("availableBalance", source.balance().toPlainString());
+            throw failure;
+        }
         catch (IllegalStateException ex) { throw error(CONFLICT, ex.getMessage()); }
 
         var receipt = repo.insert(actor, key, kind.name(), from, to, amount);
@@ -89,6 +96,12 @@ public class PaymentService {
     }
 
     private ResponseStatusException error(HttpStatus status, String reason) {
-        return new ResponseStatusException(status, reason);
+        return error(status, status == NOT_FOUND ? "ACCOUNT_UNAVAILABLE" : "PAYMENT_REJECTED", reason);
+    }
+
+    private ResponseStatusException error(HttpStatus status, String code, String reason) {
+        var failure = new ResponseStatusException(status, reason);
+        failure.getBody().setProperty("code", code);
+        return failure;
     }
 }

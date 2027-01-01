@@ -11,7 +11,8 @@ public final class Reports {
                           BigDecimal ledgerBalance, boolean reconciled, String currency) {}
     public record Total(long accountId, BigDecimal grossAmount, String currency) {}
     public record Movement(long paymentId, String type, String side, BigDecimal amount,
-                           BigDecimal runningBalance, String createdAt) {}
+                           BigDecimal runningBalance, String createdAt,
+                           String counterpartyName, String counterpartyLast4) {}
     public record Entry(long entryId, long paymentId, long accountId, String side,
                         BigDecimal amount, String createdAt) {}
     public record Event(long auditId, long userId, Long paymentId, String eventType, String createdAt) {}

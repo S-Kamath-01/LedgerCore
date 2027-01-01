@@ -47,7 +47,7 @@ class ReportApiTest {
 
     private long addAccount(String name) {
         addLogin(name, "CUSTOMER");
-        Long id = customers.saveAndFlush(new Customer("Test Customer", name+"@example.test")).getId();
+        Long id = customers.saveAndFlush(new Customer(name.equals(alice) ? "Alice Demo" : "Bob Demo", name+"@example.test")).getId();
         db.update("UPDATE customers SET user_id=(SELECT user_id FROM app_users WHERE username=?) WHERE customer_id=?",
                 name, id);
         return accounts.saveAndFlush(new Account(id)).getId();
@@ -172,6 +172,37 @@ class ReportApiTest {
     void invalidFilters() throws Exception {
         for (String filter : new String[]{"page=-1","size=101","type=BAD","from=2027-01-02&until=2027-01-01"})
             read(alice,BASE+a+"/transactions?"+filter).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void transferShowsOnlyOtherPartyAndLastFour() throws Exception {
+        activity();
+        String last = db.queryForObject("SELECT SUBSTR(account_number,-4) FROM accounts WHERE account_id=?",String.class,b);
+        read(alice,BASE+a+"/transactions?type=TRANSFER")
+                .andExpect(jsonPath("$.items[0].counterpartyName").value("Bob Demo"))
+                .andExpect(jsonPath("$.items[0].counterpartyLast4").value(last))
+                .andExpect(jsonPath("$.items[0].side").value("DEBIT"));
+        read(bob,BASE+b+"/transactions")
+                .andExpect(jsonPath("$.items[0].counterpartyName").value("Alice Demo"))
+                .andExpect(jsonPath("$.items[0].side").value("CREDIT"));
+    }
+
+    @Test
+    void cashHasNoCustomerCounterparty() throws Exception {
+        deposit();
+        read(alice,BASE+a+"/transactions").andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].type").value("DEPOSIT"))
+                .andExpect(jsonPath("$.items[0].counterpartyName").doesNotExist())
+                .andExpect(jsonPath("$.items[0].counterpartyLast4").doesNotExist());
+    }
+
+    @Test
+    void outsiderCannotReadTransferReceiptData() throws Exception {
+        activity();
+        String outsider = "other-" + UUID.randomUUID();
+        addAccount(outsider);
+        read(outsider,BASE+a+"/transactions?type=TRANSFER").andExpect(status().isNotFound());
+        read(outsider,BASE+b+"/transactions").andExpect(status().isNotFound());
     }
 
     @Test

@@ -33,7 +33,7 @@ async function api(path,body,key){
  if(r.status===401 || r.redirected){location.replace('/login');throw Error('Sign in again.');}
  if(!r.ok){
    const data=await r.json().catch(()=>({}));
-   throw Object.assign(Error(data.detail || data.message || 'Request failed ('+r.status+')'),{status:r.status});
+   throw Object.assign(Error(problem(data,r.status)),{status:r.status});
  }
  return r.json();
 }
@@ -46,11 +46,43 @@ function pager(data){
  return `<div class="row spread"><button data-do="prev" ${page?'':'disabled'}>← Previous</button>
  Page ${page+1}<button data-do="next" ${data.hasNext?'':'disabled'}>Next →</button></div>`;
 }
+function problem(data,status){
+ if(data.code==='INSUFFICIENT_FUNDS' && data.availableBalance!=null)
+   return 'Insufficient balance. Available at time of request: '+money(data.availableBalance)+'. Enter a smaller amount.';
+ if(status===403)return 'Access denied. Sign in again and check your permissions.';
+ return data.detail || data.message || 'Request failed ('+status+')';
+}
+const reference = id => 'LC-'+String(id).padStart(8,'0');
+const mask = number => '•••• '+String(number).slice(-4);
+function movement(r){
+ if(r.type==='DEPOSIT')return 'Cash deposit';
+ if(r.type==='WITHDRAWAL')return 'Cash withdrawal';
+ const party=r.counterpartyName || 'Customer';
+ return (r.side==='CREDIT'?'From ':'To ')+party+(r.counterpartyLast4?' · '+mask(r.counterpartyLast4):'');
+}
 function historyTable(rows){
- return table(['Payment','Type','Date · IST','Amount','Balance'],rows.map(r=>[
-   admin?btn('#'+r.paymentId,'trace:'+r.paymentId):'#'+r.paymentId,esc(r.type),date(r.createdAt),
+ return table(['Receipt','Description','Date · IST','Amount','Balance'],rows.map(r=>[
+   `<button type="button" data-do="receipt" data-row="${esc(JSON.stringify(r))}">${reference(r.paymentId)}</button>`,
+   esc(movement(r)),date(r.createdAt),
    r.side==='CREDIT'?`<b class="credit">+ ${money(r.amount)}</b>`:'− '+money(r.amount),money(r.runningBalance)
  ]),'No transactions yet for this selection.');
+}
+function showReceipt(r){
+ const incoming=r.side==='CREDIT';
+ const fields=[
+   ['Reference',reference(r.paymentId)],['Account',selected.fullName+' · '+mask(selected.accountNumber)],
+   ['Type',r.type==='TRANSFER'?(incoming?'Transfer received':'Transfer sent'):movement(r)],
+   ['Date (IST)',date(r.createdAt)],['Balance after posting',money(r.runningBalance)]
+ ];
+ if(r.type==='TRANSFER')fields.splice(3,0,['Counterparty',movement(r)]);
+ $('#title').textContent='Payment receipt';
+ alertBox.textContent='';
+ edit.innerHTML=`<div class="receipt"><small>LedgerCore · Simulated payment</small>
+ <h2>${incoming?'+':'−'} ${money(r.amount)}</h2><span class="tag">Posted</span>
+ <dl>${fields.map(([name,value])=>`<dt>${name}</dt><dd>${esc(value)}</dd>`).join('')}</dl></div>
+ <div class="row">${admin?btn('Ledger','trace:'+r.paymentId):''}${btn('Print','print')}${btn('Close','cancel',true)}</div>`;
+ edit.onsubmit=e=>e.preventDefault();
+ dialog.showModal();
 }
 const waves=`<svg viewBox="0 0 400 260" fill="none" stroke="#74fada" stroke-width=".75" aria-hidden="true">
  ${Array.from({length:35},(_,i)=>`<path d="M 0 ${330-i*2} C 260 ${130+i*5}, 270 ${370-i*8}, 440 ${i*7-70}"/>`).join('')}</svg>`;
@@ -66,7 +98,7 @@ async function overview(){
  const bars=[['Deposits',s.deposits],['Withdrawals',s.withdrawals],['Transfers in',s.transfersIn],['Transfers out',s.transfersOut]];
  const max=Math.max(1,...bars.map(x=>x[1]));
  return metrics+`<div class="pair"><article class="hero">${waves}
- <div class="row spread"><div>${esc(a.fullName)}<p>${esc(a.accountNumber)} · ID ${a.accountId}</p></div>${btn('Switch ↗','Accounts')}</div>
+ <div class="row spread"><div>${esc(a.fullName)}<p>${esc(mask(a.accountNumber))} · ID ${a.accountId}</p></div>${btn('Switch ↗','Accounts')}</div>
  <div><p>Account balance · INR</p><b>${money(s.balance)}</b><p>${esc(a.status)} · ${s.paymentCount} payments</p></div>
  <div class="row">${admin?btn('+ Deposit','Deposit',true):btn('Transfer ↗','Transfer',true)+btn('Withdraw','Withdraw')}</div></article>
  <article><div class="row spread"><h2>Cash flow</h2><span class="tag ${s.reconciled?'':'bad'}">${s.reconciled?'Ledger matched':'Mismatch'}</span></div><p>All time · Ledger balance ${money(s.ledgerBalance)}</p><br>
@@ -94,7 +126,7 @@ async function listing(){
  if(screen==='Customers') result=table(['ID','Customer','Email','Access',''],rows.map(c=>[
    c.customerId,esc(c.fullName),esc(c.email),c.linked?'Linked':btn('Create login','login:'+c.customerId),btn('Open account','open:'+c.customerId)]));
  if(screen==='Accounts') result=table(['ID','Account','Customer','Status','Balance',''],rows.map(a=>[
-   a.accountId,esc(a.accountNumber),esc(a.fullName),esc(a.status),money(a.balance),btn('Select →','select:'+a.accountId)]));
+   a.accountId,esc(mask(a.accountNumber)),esc(a.fullName),esc(a.status),money(a.balance),btn('Select →','select:'+a.accountId)]));
  if(screen==='Ledger') result=table(['Entry','Payment','Account','Date · IST','Side','Amount'],rows.map(e=>[
    e.entryId,e.paymentId,e.accountId,date(e.createdAt),esc(e.side),money(e.amount)]));
  if(screen==='Audit') result=table(['Event ID','User ID','Payment','Event','Date · IST'],rows.map(e=>[
@@ -183,7 +215,8 @@ function payment(action){
  'Review',data=>{
    const amount=Number(data.amount), dest=Number(data.dest);
    if(!(amount>0))throw Error('Enter a positive amount.');
-   if(action==='Transfer'&&(!Number.isSafeInteger(dest)||dest===id))throw Error('Choose a different valid account ID.');
+   if(action==='Transfer' && dest===id)throw Error('You cannot transfer money to the same account.');
+   if(action==='Transfer' && (!Number.isSafeInteger(dest)||dest<1))throw Error('Enter a positive destination account ID.');
    const body=action==='Transfer'?{sourceAccountId:id,destinationAccountId:dest,amount}:{accountId:id,amount};
    review({action,body,key:crypto.randomUUID()});
  });
@@ -192,8 +225,8 @@ function review(intent){
  const {action,body,key}=intent;
  const pending=!!sessionStorage.getItem(storageKey());
  modal(pending?'Unconfirmed payment':'Review payment',
- `<p>${esc(action)} · Account #${esc(body.accountId??body.sourceAccountId)}
- ${body.destinationAccountId?' → #'+esc(body.destinationAccountId):''}</p><h2>${money(body.amount)}</h2>
+ `<p>${esc(action)} · ${action==="Deposit"?"To":"From"} account #${esc(body.accountId??body.sourceAccountId)}
+ ${body.destinationAccountId?' → To account #'+esc(body.destinationAccountId):''}</p><h2>${money(body.amount)}</h2>
  ${pending?'<p>Check history first. Retry uses the original payment key.</p>':''}`,
  pending?'Retry same payment':'Confirm',async()=>{
    sessionStorage.setItem(storageKey(),JSON.stringify(intent));
@@ -201,12 +234,14 @@ function review(intent){
    try{receipt=await api(endpoints[action],body,key);}
    catch(err){
      if(err.status>=400 && err.status<500 && err.status!==401 && err.status!==403){
-       sessionStorage.removeItem(storageKey());throw err;
+       sessionStorage.removeItem(storageKey());
+       modal('Payment declined',`<p>${esc(err.message)}</p>`,'Done',()=>dialog.close());
+       return;
      }
      throw Error('Outcome unknown. Check history or retry with this same key.');
    }
    sessionStorage.removeItem(storageKey());
-   success('Payment #'+receipt.paymentId+' · '+receipt.type+' · '+money(receipt.amount)+' confirmed.','Overview');
+   success(reference(receipt.paymentId)+' · '+receipt.type+' · '+money(receipt.amount)+' confirmed.','Overview');
  });
 }
 document.addEventListener('click',async e=>{
@@ -221,7 +256,9 @@ document.addEventListener('click',async e=>{
    if(action==='refresh')return me?render():location.reload();
    if(Object.hasOwn(icons,action))return go(action);
    if(action==='clear')return go(screen);
-   if(action==='trace')return go('Ledger',{paymentId:id});
+   if(action==='receipt')return showReceipt(JSON.parse(button.dataset.row));
+   if(action==='print')return window.print();
+   if(action==='trace'){dialog.close();return go('Ledger',{paymentId:id});}
    if(action==='prev'||action==='next'){page+=action==='next'?1:-1;return render();}
    if(action==='select'){
      const gen=++generation;

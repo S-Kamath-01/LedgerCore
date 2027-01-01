@@ -76,3 +76,14 @@ section,article,.metrics div{padding:14px}
 form.row label{width:100%}
 }
 .hero, .hero .row>div{overflow-wrap:anywhere;min-width:0}.hero p{font-size:13px}
+.receipt{margin-top:18px}
+.receipt h2{font-size:30px;margin:8px 0}
+.receipt dl{display:grid;grid-template-columns:1fr 1.5fr;gap:15px 8px;border-block:1px dashed #bbcad6;padding:18px 0}
+.receipt dt{color:#52657a;font-size:13px}
+.receipt dd{text-align:right;margin:0;overflow-wrap:anywhere;font-weight:600}
+button[data-do=receipt]{color:#075f54;background:#eff9f6;border-color:#cde7e1}
+@media print{
+ body:has(dialog[open] .receipt)>:not(dialog),dialog .row{display:none!important}
+ dialog:has(.receipt){position:static;margin:0 auto;max-height:none;width:100%;border:none}
+ dialog::backdrop{background:white}
+}

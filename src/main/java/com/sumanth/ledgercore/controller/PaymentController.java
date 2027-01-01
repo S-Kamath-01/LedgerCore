@@ -5,6 +5,8 @@ import com.sumanth.ledgercore.dto.PaymentReceipt;
 import com.sumanth.ledgercore.service.PaymentService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -29,6 +31,11 @@ public class PaymentController {
     public ResponseEntity<PaymentReceipt> transfer(@RequestHeader("Idempotency-Key") String key,
                                                     @Valid @RequestBody Transfer body) {
         return respond(service.transfer(key, body));
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ProblemDetail> rejected(ResponseStatusException ex) {
+        return ResponseEntity.status(ex.getStatusCode()).body(ex.getBody());
     }
 
     private ResponseEntity<PaymentReceipt> respond(PaymentService.Result result) {

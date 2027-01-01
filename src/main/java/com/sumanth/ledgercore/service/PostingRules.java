@@ -4,6 +4,10 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 
 final class PostingRules {
+    static final class InsufficientFunds extends IllegalStateException {
+        InsufficientFunds() { super("Insufficient account balance."); }
+    }
+
     enum Kind { DEPOSIT, WITHDRAWAL, TRANSFER }
     record Balances(BigDecimal source, BigDecimal destination) {}
 
@@ -19,7 +23,7 @@ final class PostingRules {
         // Cash is an asset. A customer deposit is a liability of the bank.
         BigDecimal debit = kind == Kind.DEPOSIT ? source.add(amount) : source.subtract(amount);
         BigDecimal credit = kind == Kind.WITHDRAWAL ? destination.subtract(amount) : destination.add(amount);
-        if (debit.signum() < 0) throw new IllegalStateException("Insufficient account balance.");
+        if (debit.signum() < 0) throw new InsufficientFunds();
         if (credit.signum() < 0) throw new IllegalStateException("Insufficient cash balance.");
         if (debit.precision() - debit.scale() > 17 || credit.precision() - credit.scale() > 17)
             throw new IllegalStateException("Balance limit exceeded.");

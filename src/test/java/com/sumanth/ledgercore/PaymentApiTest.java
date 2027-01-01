@@ -139,6 +139,17 @@ class PaymentApiTest {
     }
 
     @Test
+    void rejectedWithdrawalExplainsAvailableBalance() throws Exception {
+        fund();
+        send(alice,"withdrawals","too-large",cashBody(a,"501"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INSUFFICIENT_FUNDS"))
+                .andExpect(jsonPath("$.detail").value("Insufficient account balance."))
+                .andExpect(jsonPath("$.availableBalance").isString());
+        check(a, new BigDecimal("500"));
+    }
+
+    @Test
     void insufficientFundsLeaveNoPayment() throws Exception {
         send(alice,"withdrawals","w",cashBody(a,"1")).andExpect(status().isConflict());
         check(a, BigDecimal.ZERO);
@@ -174,7 +185,9 @@ class PaymentApiTest {
     @Test
     void refuseAnotherCustomersDebit() throws Exception {
         fund();
-        send(bob,"transfers","other",transfer(a,b,"1")).andExpect(status().isNotFound());
+        send(bob,"transfers","other",transfer(a,b,"1")).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("ACCOUNT_UNAVAILABLE"))
+                .andExpect(jsonPath("$.availableBalance").doesNotExist());
         check(a, new BigDecimal("500"));
     }
 

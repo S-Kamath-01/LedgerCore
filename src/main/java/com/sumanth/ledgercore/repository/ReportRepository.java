@@ -51,13 +51,18 @@ public class ReportRepository {
     public Slice<Movement> history(long id, String type, String from, String until, int page, int size) {
         // Compute balances BEFORE filtering. Customer accounts are liabilities.
         String sql = """
-                SELECT payment_id, payment_type, entry_type, amount, running_balance, created_at
+                SELECT payment_id, payment_type, entry_type, amount, running_balance, created_at, other_name, other_last4
                 FROM (
                     SELECT e.entry_id, e.payment_id, p.payment_type, e.entry_type, e.amount, p.created_at,
+                           c.full_name AS other_name, SUBSTR(cp.account_number,-4) AS other_last4,
                            SUM(CASE WHEN e.entry_type='CREDIT' THEN e.amount ELSE -e.amount END)
                            OVER (ORDER BY e.entry_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
                            AS running_balance
                     FROM ledger_entries e JOIN payments p ON p.payment_id=e.payment_id
+                    LEFT JOIN accounts cp ON p.payment_type='TRANSFER'
+                        AND cp.account_id=CASE WHEN e.entry_type='DEBIT'
+                            THEN p.destination_account_id ELSE p.source_account_id END
+                    LEFT JOIN customers c ON c.customer_id=cp.customer_id
                     WHERE e.account_id=?
                 ) h WHERE 1=1
                 """;
@@ -70,7 +75,8 @@ public class ReportRepository {
         args.add((long) page * size);
         args.add(size + 1);
         var rows = db.query(sql, (r,i) -> new Movement(r.getLong(1), r.getString(2), r.getString(3),
-                r.getBigDecimal(4), r.getBigDecimal(5), r.getObject(6, OffsetDateTime.class).toString()), args.toArray());
+                r.getBigDecimal(4), r.getBigDecimal(5), r.getObject(6, OffsetDateTime.class).toString(),
+                r.getString(7), r.getString(8)), args.toArray());
         return Slice.of(rows, page, size);
     }
 
